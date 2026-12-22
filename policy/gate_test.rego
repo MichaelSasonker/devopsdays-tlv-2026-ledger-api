@@ -103,3 +103,35 @@ test_deny_staging_critical_findings if {
 		}]),
 	})
 }
+
+# --- release-approval rules (PROD only) ---
+
+prod_base := object.union(good_input, {
+	"stage": "PROD",
+	"evidence": array.concat(good_input.evidence, [{
+		"kind": "security-scan",
+		"verified": true,
+		"predicate": {"critical": 0, "high": 0},
+	}]),
+})
+
+test_allow_prod_with_release_manager if {
+	allow with input as object.union(prod_base, {"evidence": array.concat(prod_base.evidence, [{
+		"kind": "release-approval",
+		"verified": true,
+		"predicate": {"approver": "Rita", "role": "Release Manager", "ticket": "CHG001"},
+	}])})
+}
+
+test_deny_prod_no_approval if {
+	"no verified release-approval evidence" in deny with input as prod_base
+}
+
+test_deny_prod_wrong_role if {
+	some reason in deny with input as object.union(prod_base, {"evidence": array.concat(prod_base.evidence, [{
+		"kind": "release-approval",
+		"verified": true,
+		"predicate": {"approver": "Dev", "role": "Developer", "ticket": "CHG002"},
+	}])})
+	startswith(reason, "no release-approval by a Release Manager")
+}
